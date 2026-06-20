@@ -1,52 +1,90 @@
-# TeleBox Docker 镜像
+# wsng911/telebox Docker 镜像
 
-基于 `debian:12-slim`，支持 amd64 / arm64，预装 Node.js 20 + PM2。
+基于 TeleBoxOrg/TeleBox，支持 `linux/amd64` + `linux/arm64`，预装 Node.js 24 + PM2。
+
+Docker Hub：[wsng911/telebox](https://hub.docker.com/r/wsng911/telebox)
+
+## 快速部署
+
+```bash
+mkdir -p /home/telebox/plugins
+cd /home/telebox
+
+cat > .env << 'EOF'
+TB_PREFIX=,
+TB_SUDO_PREFIX=# $
+TB_LISTENER_HANDLE_EDITED=sudo sure
+EOF
+
+cat > config.json << 'EOF'
+{
+  "api_id": YOUR_API_ID,
+  "api_hash": "YOUR_API_HASH"
+}
+EOF
+
+cat > docker-compose.yml << 'EOF'
+services:
+  telebox:
+    image: wsng911/telebox:latest
+    container_name: telebox
+    restart: unless-stopped
+    volumes:
+      - ./config.json:/app/config.json
+      - ./plugins:/app/plugins
+      - ./.env:/app/.env
+    stdin_open: true
+    tty: true
+EOF
+
+docker compose up -d
+```
 
 ## 构建镜像
 
 ```bash
-# 本地构建
-docker build -t telebox .
+# 克隆源码
+git clone https://github.com/TeleBoxOrg/TeleBox.git app
 
-# 多平台构建（需要 buildx）
-docker buildx build --platform linux/amd64,linux/arm64 -t yourname/telebox:latest --push .
+# 多平台构建并推送
+docker buildx build --platform linux/arm64,linux/amd64 \
+  -t wsng911/telebox:latest \
+  -t wsng911/telebox:2.8 \
+  --push .
 ```
 
-## 首次运行（交互式登录）
-
-```bash
-docker run -it --name telebox \
-  -v ./data:/root/telebox \
-  --restart unless-stopped \
-  telebox
-```
-
-按提示完成 Telegram 账号登录，看到连接成功后按 `Ctrl+C`。  
-之后容器会自动以 PM2 后台模式重启。
-
-## 后续管理
+## 常用命令
 
 ```bash
 # 查看日志
-docker logs -f telebox
+docker logs telebox --tail 50
 
-# 进入容器
-docker exec -it telebox bash
+# 更新镜像
+cd /home/telebox
+docker compose pull && docker compose up -d
 
 # 重启
 docker restart telebox
+
+# 进入容器
+docker exec -it telebox bash
 ```
 
-## 使用 Docker Compose
+## 插件安装
 
-```bash
-# 首次（交互登录）
-docker compose run --rm telebox
+在 Telegram 发送消息安装（`,` 为默认前缀）：
 
-# 后台运行
-docker compose up -d
+```
+,tpm i <插件名>               # 安装单个插件
+,tpm i plugin1 plugin2       # 批量安装
+,tpm i all                   # 安装全部
+,tpm ls                      # 查看已安装
+,tpm update                  # 更新所有插件
 ```
 
-## 数据目录
+## 版本历史
 
-所有 TeleBox 数据持久化在 `./data`（宿主机），对应容器内 `/root/telebox`。
+| Tag | 说明 |
+|-----|------|
+| `2.8` / `latest` | Node.js 24，TeleBox v0.2.8，支持 arm64+amd64 |
+| `2.1` | Node.js 20，TeleBox v0.2.7 |
